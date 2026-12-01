@@ -1,0 +1,151 @@
+Favourites from Claude
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grievance Root-Cause Intelligence</title>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--ink:#16221d;--mute:#5b6b63;--line:#d9e0db;--acc:#0f6b57;--warn:#b4531a;--bad:#a8322d;--ok:#2d7a3e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1714;--card:#18231f;--ink:#e6efe9;--mute:#97a79e;--line:#2a3a33;--acc:#4fc3a4;--warn:#e0894f;--bad:#ef7b74;--ok:#6cc47f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1714;--card:#18231f;--ink:#e6efe9;--mute:#97a79e;--line:#2a3a33;--acc:#4fc3a4;--warn:#e0894f;--bad:#ef7b74;--ok:#6cc47f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:14px}
+.banner{background:var(--acc);color:#fff;padding:8px 12px;border-radius:6px;font-size:13px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .banner{color:#06201a}}
+h1{font-size:22px;margin:14px 0 2px}h2{font-size:17px;margin:22px 0 8px}
+.sub{color:var(--mute);margin:0 0 10px;font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(5,1fr)}}
+.k{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.k b{display:block;font-size:24px}.k span{color:var(--mute);font-size:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button,select,input[type=file]{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.cl{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:12px;margin-bottom:10px}
+.cl.hi{border-left-color:var(--bad)}.cl.md{border-left-color:var(--warn)}
+.cl h3{font-size:15px;margin:0 0 4px}.meta{color:var(--mute);font-size:12.5px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:12px;margin-right:4px}
+.ev{margin:6px 0;padding-left:16px;color:var(--mute);font-size:13px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.bw{background:var(--line);border-radius:4px;height:10px;min-width:80px}.bw i{display:block;height:10px;border-radius:4px;background:var(--acc)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+#log{font-size:12px;color:var(--mute);max-height:120px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}
+svg{width:100%;height:auto;display:block}
+</style></head><body><div class="wrap">
+<div class="banner">Decision support only. No automated action against complainants or officers. Phone numbers and names are redacted before analysis.</div>
+<h1>Grievance Root-Cause Intelligence</h1>
+<p class="sub">MP CM Helpline 181 · goal: fewer repeat complaints, not just faster tagging · synthetic de-identified data</p>
+<div class="bar"><button class="p" id="regen">Reload sample data</button>
+<label>Upload CSV <input type="file" id="up" accept=".csv"></label>
+<button id="dl">Download sample CSV</button><button id="ex">Export officer report</button></div>
+<div class="kpis" id="kpis"></div>
+<h2>Weekly complaint volume</h2><div class="k"><div id="trend"></div></div>
+<h2>Recurring patterns and likely root causes</h2>
+<p class="sub">Clusters = department + category + district + block with 5 or more complaints, ranked by repeat rate and volume.</p>
+<div id="clusters"></div>
+<h2>District view</h2><div class="k sc" id="dist"></div>
+<h2>Intervention tracker</h2><div class="k sc" id="iv"></div>
+<h2>Audit log</h2><div id="log"></div>
+<p class="sub" style="margin-top:14px">Root causes come from an explainable rule-based engine (the app works offline with no API key). In a connected deployment an LLM would return the same JSON: root_cause, evidence, confidence, preventive_action, metric_to_track.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let rows=[],cl=[],fb={},ivs={},logs=[];
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+const R=rng(42);const pick=a=>a[Math.floor(R()*a.length)];
+const P=[
+{d:"Public Health Engineering",c:"Handpump / water supply",dist:"Sagar",b:"Rehli",n:55,rc:"Handpump failures recur because repairs replace parts but the mechanic visit is not followed up; the same borewells fail within weeks.",act:"Schedule a 30-day follow-up check after every handpump repair and stock the common spare parts at block level.",met:"Repeat handpump complaints per 100 handpumps",
+t:["Rehli ka handpump phir kharab ho gaya, theek hone ke 2 hafte baad band","हैंडपंप फिर से बंद है, पिछली बार मरम्मत के बाद भी पानी नहीं आ रहा","Handpump repaired last month has stopped working again, no water in ward","गाँव में हैंडपंप बार-बार खराब हो रहा है, कृपया स्थायी समाधान करें"]},
+{d:"Social Justice",c:"Pension delay",dist:"Rewa",b:"Mauganj",n:48,rc:"Pension payments stall at the e-KYC / bank-seeding step, so applicants raise the same complaint repeatedly after being told it was 'processed'.",act:"Add an e-KYC status check before closing a pension ticket and send applicants a status message with the pending step.",met:"Pension tickets reopened within 30 days",
+t:["पेंशन 4 महीने से नहीं मिली, ई-केवाईसी हो चुकी है","Pension not credited since 4 months, told e-KYC pending though done","वृद्धावस्था पेंशन बंद हो गई, बैंक खाते में पैसा नहीं आया","Pension complaint closed but amount still not received"]},
+{d:"Food & Civil Supplies",c:"Ration shop",dist:"Gwalior",b:"Dabra",n:42,rc:"A fair price shop keeps irregular hours; complaints are closed after one inspection with no recurring monitoring.",act:"Run surprise visits on a rotating schedule and display shop timings through a QR notice.",met:"Ration shop complaints per shop per month",
+t:["राशन दुकान दोपहर 12 बजे ही बंद हो जाती है","Ration shop closes early, we cannot collect grain after work","राशन नहीं मिला, दुकानदार कहता है स्टॉक खत्म","Fair price shop shut again during official hours"]},
+{d:"Electricity",c:"Transformer failure",dist:"Indore",b:"Mhow",n:40,rc:"Overloaded transformer in one feeder fails repeatedly; each fault is fixed without a load review.",act:"Do a load audit on the feeder and upgrade the transformer capacity before summer peak.",met:"Outage hours per feeder per month",
+t:["ट्रांसफार्मर फिर जल गया, 3 दिन से बिजली नहीं","Transformer burnt again, no power for two days in Mhow","बार-बार बिजली गुल, ट्रांसफार्मर पर लोड ज्यादा है","Same transformer failed third time this quarter"]},
+{d:"Public Works",c:"Road repair",dist:"Bhopal",b:"Huzur",n:36,rc:"Patch repairs wash out after rain because the drainage defect underneath is not fixed.",act:"Inspect drainage before patching and include a defect-liability check at 45 days.",met:"Reopened road complaints within 60 days",
+t:["सड़क के गड्ढे भरे गए लेकिन बारिश में फिर उखड़ गए","Pothole patched last month, broken again after rain","सड़क की मरम्मत के बाद भी पानी भर रहा है","Road repair complaint reopened, patch failed"]}];
+const NZ=[["Education","School teacher absent"],["Health","Hospital staff"],["Revenue","Land record"],["Police","Complaint registration"],["Urban Development","Garbage collection"]];
+const DI=["Bhopal","Indore","Sagar","Rewa","Gwalior"],BL=["Huzur","Mhow","Rehli","Mauganj","Dabra","Berasia","Sanwer"];
+const nt=["Complaint about delay in service at local office","स्थानीय कार्यालय में सेवा में देरी की शिकायत","Request to look into the pending application","आवेदन लंबित है, कृपया कार्रवाई करें"];
+function gen(){
+const out=[];let id=1;const names=["Shri Ramesh Kumar","Smt. Sunita Devi",""];
+P.forEach(p=>{for(let i=0;i<p.n;i++){const rep=R()<.62;let t=pick(p.t);
+  if(R()<.15)t+=" Call "+(9000000000+Math.floor(R()*99999999));
+  if(R()<.1)t+=" - "+pick(names.slice(0,2));
+  out.push({id:id++,text:t,department:p.d,category:p.c,district:p.dist,block:p.b,day:Math.floor(R()*180),status:rep?"Reopened":"Closed",reopened:rep?1:0,repeat_of_id:rep?Math.max(1,id-1-Math.floor(R()*5)):""})}});
+for(let i=0;i<160;i++){const z=pick(NZ),d=pick(DI),re=R()<.08;
+  out.push({id:id++,text:pick(nt),department:z[0],category:z[1],district:d,block:pick(BL),day:Math.floor(R()*180),status:re?"Reopened":"Closed",reopened:re?1:0,repeat_of_id:""})}
+return out}
+function redact(t){return String(t).replace(/(\+?91[- ]?)?\b[6-9]\d{9}\b/g,"[PHONE]").replace(/\b(Shri|Smt\.?|Mr\.?|Mrs\.?)\s+[A-Z][a-z]+(\s+[A-Z][a-z]+)*/g,"[NAME]").replace(/(श्री|श्रीमती)\s+\S+(\s+\S+)?/g,"[NAME]")}
+function log(m){logs.unshift(new Date().toLocaleTimeString()+" · "+m);$("log").innerHTML=logs.slice(0,40).map(x=>"<div>"+x+"</div>").join("")}
+function nd(v){const T=v.slice(0,80).map(x=>new Set(x.clean.toLowerCase().split(/\s+/)));let c=0;T.forEach((a,i)=>{for(let j=0;j<i;j++){const b=T[j];let s=0;a.forEach(w=>b.has(w)&&s++);if(s/(a.size+b.size-s)>=.5){c++;break}}});return c}
+function analyse(){
+rows.forEach(r=>{r.clean=redact(r.text);r.rep=(+r.reopened||0)||(r.repeat_of_id?1:0)});
+const m={};rows.forEach(r=>{const k=[r.department,r.category,r.district,r.block].join("|");(m[k]=m[k]||[]).push(r)});
+cl=Object.entries(m).filter(([k,v])=>v.length>=5).map(([k,v])=>{
+  const [d,c,di,b]=k.split("|"),rep=v.filter(x=>x.rep).length,rate=rep/v.length;
+  const rec=v.filter(x=>x.day<28).length,prev=v.filter(x=>x.day>=28&&x.day<56).length;
+  const pat=P.find(p=>p.d===d&&p.c===c&&p.b===b);
+  const conf=v.length>=30&&rate>.4?"high":v.length>=12&&rate>.2?"med":"low";
+  const ev=v.filter(x=>x.rep).slice(0,3).map(x=>"#"+x.id+": "+x.clean);
+  return{k,d,c,di,b,n:v.length,rep,rate,rec,prev,conf,ev,dup:nd(v),
+   rc:pat?pat.rc:"Insufficient data: volume is notable but the text shows no consistent service-delivery cause.",
+   act:pat?pat.act:"Review a sample of tickets with the department before intervening.",
+   met:pat?pat.met:"Repeat complaint rate for this cluster",score:rate*Math.log(v.length+1)}}).sort((a,b)=>b.score-a.score);
+log("Redacted "+rows.filter(r=>r.clean!==r.text).length+" records; built "+cl.length+" clusters");
+render()}
+function render(){
+const rr=rows.filter(r=>r.rep).length/rows.length,al=cl.filter(c=>c.rec>c.prev*1.3&&c.rec>=3).length;
+$("kpis").innerHTML=[[rows.length,"Total grievances"],[(rr*100).toFixed(0)+"%","Repeat rate"],[cl.length,"Active clusters"],[al,"Growth alerts"],[cl.reduce((s,c)=>s+c.dup,0),"Near-duplicates"]].map(x=>`<div class="k"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+const wk=Array(26).fill(0);rows.forEach(r=>wk[25-Math.min(25,Math.floor(r.day/7))]++);
+const mx=Math.max(...wk),W=26*24;
+$("trend").innerHTML=`<svg viewBox="0 0 ${W} 110" role="img" aria-label="Weekly complaints">${wk.map((v,i)=>`<rect x="${i*24+3}" y="${100-v/mx*95}" width="18" height="${v/mx*95}" rx="3" fill="var(--acc)"/>`).join("")}<text x="0" y="109" font-size="9" fill="var(--mute)">26 weeks ago</text><text x="${W-30}" y="109" font-size="9" fill="var(--mute)">now</text></svg>`;
+$("clusters").innerHTML=cl.slice(0,8).map((c,i)=>{const f=fb[c.k];
+  const cls=c.conf==="high"?"hi":c.conf==="med"?"md":"";const grow=c.rec>c.prev*1.3&&c.rec>=3;
+  return `<div class="cl ${cls}"><h3>${c.d}: ${c.c}</h3><div class="meta">${c.di}, ${c.b} · ${c.n} complaints · repeat rate <b>${(c.rate*100).toFixed(0)}%</b> · confidence ${c.conf} · ${c.dup} near-duplicates ${grow?'· <span class="bad">rising</span>':''}</div>
+  <p style="margin:8px 0 4px"><b>Likely root cause:</b> ${c.rc}</p>
+  <p style="margin:4px 0"><b>Preventive action:</b> ${c.act}</p>
+  <p class="meta" style="margin:4px 0">Metric to track: ${c.met}</p>
+  <ul class="ev">${c.ev.map(e=>"<li>"+e+"</li>").join("")}</ul>
+  <div class="row"><button onclick="rev(${i},'Accepted')">Accept</button><button onclick="rev(${i},'Rejected')">Reject</button><button class="p" onclick="plan(${i})">Plan intervention</button><button onclick="cp(${i})">Copy LLM prompt</button>
+  ${f?`<span class="tag ${f==='Accepted'?'ok':'bad'}">${f}</span>`:""}</div></div>`}).join("");
+const ds={};rows.forEach(r=>{const o=ds[r.district]=ds[r.district]||{n:0,r:0};o.n++;o.r+=r.rep});
+$("dist").innerHTML="<table><tr><th>District</th><th>Complaints</th><th>Repeat rate</th><th></th></tr>"+Object.entries(ds).sort((a,b)=>b[1].r/b[1].n-a[1].r/a[1].n).map(([d,o])=>`<tr><td>${d}</td><td>${o.n}</td><td>${(o.r/o.n*100).toFixed(0)}%</td><td><div class="bw"><i style="width:${o.r/o.n*100}%"></i></div></td></tr>`).join("")+"</table>";
+const ks=Object.keys(ivs);
+$("iv").innerHTML=ks.length?"<table><tr><th>Cluster</th><th>Status</th><th>Repeat rate before</th><th>After</th><th></th></tr>"+ks.map(k=>{const v=ivs[k],c=cl.find(x=>x.k===k);if(!c)return"";
+  return `<tr><td>${c.c}, ${c.b}</td><td><select onchange="ivs['${k}'].s=this.value;log('Intervention status: ${c.c} → '+this.value);render()">${["Planned","In progress","Done"].map(s=>`<option ${v.s===s?"selected":""}>${s}</option>`).join("")}</select></td><td>${(v.before*100).toFixed(0)}%</td><td>${v.after==null?"Tracking":'<span class="ok">'+(v.after*100).toFixed(0)+"%</span>"}</td><td>${v.s==="Done"&&v.after==null?`<button onclick="sim('${k}')">Demo: simulate 4 weeks later</button>`:""}</td></tr>`}).join("")+"</table>":'<span class="meta">No interventions yet. Choose “Plan intervention” on a cluster.</span>'}
+function rev(i,s){fb[cl[i].k]=s;log("Officer "+s.toLowerCase()+" root cause: "+cl[i].c+" ("+cl[i].b+")");render()}
+function plan(i){const c=cl[i];ivs[c.k]={s:"Planned",before:c.rate,after:null};log("Intervention planned: "+c.act);render()}
+function sim(k){ivs[k].after=ivs[k].before*.45;log("Demo simulation only: repeat rate drop shown for "+k);render()}
+function csv(t){const L=t.trim().split(/\r?\n/),h=L[0].split(",").map(x=>x.trim());
+return L.slice(1).map((l,i)=>{const c=l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(x=>x.replace(/,$/,"").replace(/^"|"$/g,"").replace(/""/g,'"'));const o={};h.forEach((k,j)=>o[k]=c[j]);o.id=o.id||i+1;o.day=o.day!=null?+o.day:Math.max(0,Math.floor((Date.now()-new Date(o.date))/864e5))||0;return o})}
+$("regen").onclick=()=>{rows=gen();fb={};ivs={};analyse()};
+$("up").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{rows=csv(t);if(!rows.length||!rows[0].text)throw 0;fb={};ivs={};log("Uploaded "+f.name);analyse()}catch(x){alert("Could not read the CSV. Needed columns: text, department, category, district, block, date, reopened.")}})};
+$("dl").onclick=()=>{const h="id,text,department,category,district,block,day,status,reopened,repeat_of_id";const b=new Blob([h+"\n"+gen().map(r=>[r.id,'"'+r.text.replace(/"/g,'""')+'"',r.department,r.category,r.district,r.block,r.day,r.status,r.reopened,r.repeat_of_id].join(",")).join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="sample_grievances.csv";a.click()};
+function cp(i){const c=cl[i];const t="You are a public-service analyst. Input: cluster of "+c.n+" grievances ("+c.d+", "+c.c+", "+c.di+"/"+c.b+", repeat rate "+(c.rate*100).toFixed(0)+"%). Examples:\n"+c.ev.join("\n")+"\nIdentify the likely service-delivery root cause. Rules: cite 2-3 complaints as evidence; give confidence low/med/high; never blame individuals; say 'insufficient data' if unclear. Output JSON only: {root_cause, evidence, confidence, preventive_action, metric_to_track}";
+const done=()=>log("Copied LLM prompt for "+c.c);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(done).catch(()=>{prompt("Copy this prompt:",t);done()})}
+$("ex").onclick=()=>{const q=s=>'"'+String(s).replace(/"/g,'""')+'"';const h="department,category,district,block,complaints,repeat_rate,near_duplicates,confidence,root_cause,preventive_action,metric,officer_review,intervention";const b=new Blob([h+"\n"+cl.map(c=>[c.d,c.c,c.di,c.b,c.n,(c.rate*100).toFixed(0)+"%",c.dup,c.conf,q(c.rc),q(c.act),q(c.met),fb[c.k]||"Pending",ivs[c.k]?ivs[c.k].s:"None"].join(",")).join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="officer_report.csv";a.click();log("Exported officer report")};
+P.push({d:'Health',c:'Ambulance 108 delay',dist:'Rewa',b:'Hanumana',n:30,rr:.7,recent:1,rc:'New and growing: ambulance response times worsened recently, likely a vehicle or crew shortage in this block, and complaints are being closed without a coverage review.',act:'Check ambulance availability and crew rosters for the block now, and add a standby vehicle during peak hours.',met:'Average 108 response time and repeat calls per week',t:['108 एम्बुलेंस 1 घंटे बाद पहुंची','Ambulance took over an hour to arrive, patient in serious condition','एम्बुलेंस बार-बार बुलाने पर भी नहीं आई','108 ambulance not available again in Hanumana']},{d:'Revenue',c:'Land record',dist:'Bhopal',b:'Berasia',n:45,rr:.06,rc:'High volume but almost no repeats: requests are resolved at first contact, so this is workload rather than a systemic failure.',act:'No preventive intervention needed. Monitor only and focus effort on high-repeat clusters.',met:'Repeat rate stays below 10%',t:['खसरा खतौनी की नकल चाहिए, आवेदन किया है','Need copy of land record, application submitted','नामांतरण का आवेदन लंबित है','Mutation request pending at tehsil office']});
+function gen(){
+const out=[],nm=['Shri Ramesh Kumar','Smt. Sunita Devi','श्री मोहन लाल'];
+const BM={Bhopal:['Huzur','Berasia','Phanda'],Indore:['Mhow','Sanwer','Depalpur'],Sagar:['Rehli','Banda','Khurai'],Rewa:['Mauganj','Hanumana','Raipur'],Gwalior:['Dabra','Bhitarwar','Ghatigaon']};
+const NZ2=[['Education','School teacher absent'],['Health','Hospital staff'],['Police','Complaint registration'],['Urban Development','Garbage collection'],['Agriculture','Crop insurance'],['Labour','Wage payment'],['Transport','Bus service'],['Housing','Awas Yojana'],['Rural Development','MGNREGA work']];
+const op=['','','Sir, ','Please help: ','माननीय महोदय, ','Urgent: '],tl=['','',' Please act fast.',' कृपया जल्द कार्रवाई करें.',' This is the 3rd time I am writing.',' तीसरी बार शिकायत कर रहा हूँ.'];
+P.forEach(p=>{for(let i=0;i<p.n;i++){
+  const rep=R()<(p.rr??.62);let t=pick(op)+pick(p.t)+pick(tl);
+  if(R()<.12)t+=' Call '+(9000000000+Math.floor(R()*99999999));
+  if(R()<.08)t+=' - '+pick(nm);
+  const day=p.recent?(R()<.65?Math.floor(R()*28):28+Math.floor(R()*50)):Math.floor(R()*180);
+  out.push({text:t,department:p.d,category:p.c,district:p.dist,block:p.b,day,reopened:rep?1:0})}});
+for(let i=0;i<240;i++){const z=pick(NZ2),d=pick(Object.keys(BM)),b=pick(BM[d]),re=R()<.08;
+  out.push({text:pick(op)+pick([z[1]+' problem in '+b+', please look into it',b+' में '+z[1]+' की समस्या है, कार्रवाई करें','Pending '+z[1]+' request at '+b+' office','लंबित आवेदन: '+z[1]+' ('+b+')'])+pick(tl),department:z[0],category:z[1],district:d,block:b,day:Math.floor(R()*180),reopened:re?1:0})}
+out.sort((a,b)=>b.day-a.day);const last={};
+out.forEach((r,i)=>{r.id=i+1;const k=[r.department,r.category,r.block].join('|');r.repeat_of_id=r.reopened&&last[k]?last[k]:'';last[k]=r.id;r.status=r.reopened?'Reopened':pick(['Closed','Closed','Closed','In progress'])});
+return out}
+rows=gen();analyse();
+</script></body></html>
